@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-0vUDq6MJi5wTXFDAi5xzO5IzaD+c/2Otst15zdXalI8=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src https://iyyyoijztmkwbxwfihtz.supabase.co data: blob:; connect-src https://iyyyoijztmkwbxwfihtz.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="وين حطيته؟">
+<title>وين حطيته؟</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap">
+<style>
+:root{--bg:#f6f3ff;--card:#fff;--fg:#211a3d;--mute:#625b80;--line:#e3ddf6;--violet:#6a43e0;--sun:#ffc53d}
+@media (prefers-color-scheme:dark){:root{--bg:#14102a;--card:#201a3d;--fg:#f1eeff;--mute:#aaa3cc;--line:#352d5c;color-scheme:dark}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 Tajawal,system-ui,sans-serif}
+main{max-width:480px;margin:auto;padding:calc(16px + env(safe-area-inset-top)) 16px calc(110px + env(safe-area-inset-bottom))}
+.hero{background:linear-gradient(135deg,#6a43e0,#9a3fd0 60%,#d6457f);color:#fff;border-radius:26px;padding:20px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+h1{margin:0;font-size:1.8rem}h2{margin:0 0 8px}h3{margin:18px 0 4px}
+input,button,select{font:inherit;color:inherit}
+input,select{width:100%;min-width:0;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--card);margin-bottom:8px}
+button{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:14px;padding:10px 14px;font-weight:700}
+button:disabled{opacity:.5}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.primary,[aria-pressed=true]{background:var(--violet);border-color:var(--violet);color:#fff}
+.wide{width:100%;margin-top:8px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+#list{display:flex;flex-direction:column;gap:12px}
+.card{display:flex;gap:12px;align-items:center;text-align:right;width:100%;font-weight:400;border-radius:20px;padding:10px}
+.pic{width:84px;height:84px;flex:none;border-radius:14px;object-fit:cover;display:grid;place-items:center;font-size:2rem;font-weight:800;color:#211a3d}
+.t0{background:#ffc53d}.t1{background:#4fd1c2}.t2{background:#ff9a8f}
+.info{flex:1;min-width:0;overflow-wrap:anywhere;display:flex;flex-direction:column;align-items:flex-start}
+.tag{background:#ffe29a;color:#3a2a00;border-radius:8px;padding:0 10px}
+.due{background:#c92f2f;color:#fff}
+.muted{color:var(--mute);font-size:.9rem}
+.empty{text-align:center;color:var(--mute);border:2px dashed var(--line);border-radius:18px;padding:28px 14px}
+#add{position:fixed;bottom:calc(14px + env(safe-area-inset-bottom));left:16px;right:16px;max-width:448px;margin:auto;padding:14px}
+dialog{width:min(460px,calc(100% - 24px));max-height:88%;border:0;border-radius:24px;background:var(--bg);color:var(--fg);padding:18px}
+dialog::backdrop{background:rgba(20,10,50,.65)}
+#current{max-width:100%;max-height:200px;display:block;margin:auto;border-radius:14px}
+#qr{width:200px;background:#fff;padding:8px;display:block;margin:auto}
+#secret{display:block;overflow-wrap:anywhere;direction:ltr;text-align:center;user-select:all}
+#toast{position:fixed;top:calc(10px + env(safe-area-inset-top));left:16px;right:16px;max-width:448px;margin:auto;background:#211a3d;color:#fff;border:2px solid #ffc53d;border-radius:14px;padding:10px 14px;inset-block-end:auto}
+</style>
+</head>
+<body>
+<main>
+<section id="auth" hidden>
+  <div class="hero"><h1>وين حطيته؟</h1></div>
+  <form id="authForm">
+    <label>البريد<input id="email" type="email" autocomplete="username" required dir="ltr"></label>
+    <label>كلمة المرور<input id="password" type="password" autocomplete="current-password" required dir="ltr"></label>
+    <button class="primary wide" id="signin">دخول</button>
+    <button type="button" class="wide" id="signup">إنشاء حساب</button>
+    <button type="button" class="wide" id="forgot">نسيت كلمة المرور</button>
+  </form>
+</section>
+<section id="mfa" hidden>
+  <h2>التحقق بخطوتين</h2>
+  <form id="mfaForm"><label>الرمز من تطبيق المصادقة<input id="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" required dir="ltr"></label><button class="primary wide">تأكيد</button></form>
+</section>
+<section id="newpass" hidden>
+  <h2>كلمة مرور جديدة</h2>
+  <form id="passForm"><input id="pass2" type="password" autocomplete="new-password" required aria-label="كلمة المرور الجديدة" dir="ltr"><button class="primary wide">حفظ</button></form>
+</section>
+<section id="app" hidden>
+  <div class="hero"><h1>وين حطيته؟</h1><button id="account" aria-label="إعدادات الحساب">⚙️</button></div>
+  <div class="tabs"><button id="tabItems">📦 أغراضي</button><button id="tabRems">🔔 ذكرني</button></div>
+  <input id="q" type="search" placeholder="دوّر باسم الغرض أو المكان" aria-label="بحث">
+  <p class="muted" id="count"></p>
+  <div id="list"></div>
+  <button class="primary" id="add">📷 أضف</button>
+</section>
+</main>
+
+<dialog id="edit"><form id="editForm">
+  <h2 id="editTitle"></h2>
+  <img id="current" alt="الصورة الحالية" hidden>
+  <label>صورة<input id="photo" type="file" accept="image/*"></label>
+  <label><span id="nameLabel"></span><input id="name" maxlength="60" required></label>
+  <div id="itemFields"><label>وين حطيته؟<input id="place" maxlength="120"></label></div>
+  <div id="remFields">
+    <select id="kind" aria-label="نوع التذكير"><option value="daily">كل يوم</option><option value="expiry">قبل الانتهاء</option></select>
+    <div id="timeBox"><label>الساعة<input id="time" type="time" value="09:00"></label></div>
+    <div id="dateBox"><label>تاريخ الانتهاء<input id="date" type="date"></label><label>ذكرني قبلها بكم يوم؟<input id="before" type="number" min="0" max="365" value="30"></label></div>
+  </div>
+  <button class="primary wide" id="save">حفظ</button>
+  <button type="button" class="wide" id="ics">📅 أضف تنبيه لتقويم الجوال</button>
+  <button type="button" class="wide" id="del">حذف</button>
+  <button type="button" class="wide" data-close>إلغاء</button>
+</form></dialog>
+
+<dialog id="settings">
+  <h2>حسابي</h2>
+  <p id="who" dir="ltr"></p>
+  <p id="mfaState"></p>
+  <button class="wide" id="mfaOn">تفعيل التحقق بخطوتين</button>
+  <button class="wide" id="mfaOff">إيقاف التحقق بخطوتين</button>
+  <div id="enroll" hidden>
+    <p>افتح <a id="uri">تطبيق المصادقة من هنا</a> أو انسخ المفتاح فيه:</p>
+    <code id="secret"></code>
+    <p class="muted">من جهاز ثاني امسح الرمز:</p>
+    <img id="qr" alt="رمز التفعيل">
+    <form id="enrollForm"><input id="code2" inputmode="numeric" pattern="[0-9]{6}" required aria-label="الرمز" placeholder="الرمز المكون من 6 أرقام"><button class="primary wide">تأكيد التفعيل</button></form>
+  </div>
+  <h3>تغيير كلمة المرور</h3>
+  <form id="changePass"><input id="pass3" type="password" autocomplete="new-password" required aria-label="كلمة المرور الجديدة" dir="ltr"><button class="wide">تغيير</button></form>
+  <h3>تغيير البريد</h3>
+  <form id="changeMail"><input id="mail3" type="email" required aria-label="البريد الجديد" dir="ltr"><button class="wide">تغيير</button></form>
+  <button class="wide" id="logout">تسجيل خروج</button>
+  <button class="wide" id="logoutAll">خروج من كل الأجهزة</button>
+  <button class="wide" data-close>إغلاق</button>
+</dialog>
+<div id="toast" role="status" hidden></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
+<script>'use strict';
+if (top !== self) { document.documentElement.textContent = ''; throw new Error('framed'); }
+const URL_ = 'https://iyyyoijztmkwbxwfihtz.supabase.co';
+const sb = supabase.createClient(URL_, 'sb_publishable_I0DkLXoChc7BhmIPxA85_w_WTqhToT8');
+const $ = id => document.getElementById(id);
+const here = location.origin + location.pathname;
+let user = null, items = [], rems = [], editing = null, recovering = false, factorId = null, tab = 'items';
+
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
+function say(t) { $('toast').textContent = t; $('toast').hidden = !t; clearTimeout(say.t); if (t) say.t = setTimeout(() => say(''), 6000); }
+function explain(err) {
+  const m = (err && err.message) || '';
+  if (/ITEM_LIMIT/.test(m)) return 'وصلت حد الخطة المجانية (30 غرض).';
+  if (/Invalid login/i.test(m)) return 'البريد أو كلمة المرور غلط.';
+  if (/not confirmed/i.test(m)) return 'أكد بريدك من الرسالة اللي وصلتك أول.';
+  if (/rate limit|too many/i.test(m)) return 'محاولات كثيرة، انتظر شوي وجرّب.';
+  if (/not authorized/i.test(m)) return 'خدمة البريد الحالية ترسل لبريد مالك المشروع فقط.';
+  return 'ما تمت العملية: ' + m;
+}
+function show(screen) { for (const s of ['auth', 'mfa', 'newpass', 'app']) $(s).hidden = s !== screen; }
+async function run(button, fn) {
+  button.disabled = true;
+  try { await fn(); } catch (e) { say(explain(e)); } finally { button.disabled = false; }
+}
+const must = r => { if (r.error) throw r.error; return r.data; };
+const strong = p => p.length >= 10 && /[A-Za-z]/.test(p) && /\d/.test(p);
+const weakMsg = 'كلمة المرور لازم 10 خانات على الأقل، فيها حروف إنجليزية وأرقام.';
+
+/* الدخول */
+$('authForm').onsubmit = e => { e.preventDefault(); run($('signin'), async () => {
+  must(await sb.auth.signInWithPassword({ email: $('email').value.trim(), password: $('password').value }));
+  $('password').value = '';
+  await route();
+}); };
+$('signup').onclick = () => run($('signup'), async () => {
+  if (!$('authForm').reportValidity()) return;
+  if (!strong($('password').value)) return say(weakMsg);
+  must(await sb.auth.signUp({ email: $('email').value.trim(), password: $('password').value, options: { emailRedirectTo: here } }));
+  $('password').value = '';
+  say('أرسلنا لك رسالة تأكيد. افتح الرابط اللي فيها.');
+});
+$('forgot').onclick = () => run($('forgot'), async () => {
+  if (!$('email').reportValidity() || !$('email').value) return say('اكتب بريدك أول.');
+  must(await sb.auth.resetPasswordForEmail($('email').value.trim(), { redirectTo: here }));
+  say('إذا البريد مسجل بيوصلك رابط تغيير كلمة المرور.');
+});
+$('passForm').onsubmit = e => { e.preventDefault(); run(e.submitter, async () => {
+  if (!strong($('pass2').value)) return say(weakMsg);
+  must(await sb.auth.updateUser({ password: $('pass2').value }));
+  $('pass2').value = ''; recovering = false; say('تغيرت كلمة المرور.'); await route();
+}); };
+
+/* التحقق بخطوتين */
+$('mfaForm').onsubmit = e => { e.preventDefault(); run(e.submitter, async () => {
+  must(await sb.auth.mfa.challengeAndVerify({ factorId, code: $('code').value.trim() }));
+  $('code').value = ''; await route();
+}); };
+
+async function route() {
+  const { session } = must(await sb.auth.getSession());
+  user = session ? session.user : null;
+  if (!user) { items = []; rems = []; $('list').replaceChildren(); document.querySelectorAll('dialog[open]').forEach(d => d.close()); return show('auth'); }
+  const aal = must(await sb.auth.mfa.getAuthenticatorAssuranceLevel());
+  if (aal.nextLevel === 'aal2' && aal.currentLevel !== 'aal2') {
+    const f = must(await sb.auth.mfa.listFactors());
+    factorId = f.totp[0].id; return show('mfa');
+  }
+  if (recovering) return show('newpass');
+  show('app'); await load();
+}
+
+/* البيانات والصور */
+async function load() {
+  items = must(await sb.from('items').select('*').order('placed_at', { ascending: false }));
+  rems = must(await sb.from('reminders').select('*'));
+  const paths = [...items, ...rems].map(x => x.photo_path).filter(Boolean);
+  const urls = new Map();
+  if (paths.length) for (const s of must(await sb.storage.from('photos').createSignedUrls(paths, 3600))) urls.set(s.path, s.signedUrl);
+  for (const x of [...items, ...rems]) x.url = urls.get(x.photo_path);
+  render();
+}
+async function upload(file) {
+  const src = URL.createObjectURL(file), img = new Image();
+  try {
+    img.src = src; await img.decode();
+    const k = Math.min(1, 1200 / Math.max(img.width, img.height));
+    const c = document.createElement('canvas'); c.width = img.width * k; c.height = img.height * k;
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    const blob = await new Promise(ok => c.toBlob(ok, 'image/jpeg', .75));
+    const path = user.id + '/' + crypto.randomUUID() + '.jpg';
+    must(await sb.storage.from('photos').upload(path, blob, { contentType: 'image/jpeg' }));
+    return path;
+  } finally { URL.revokeObjectURL(src); }
+}
+const dropPhoto = p => p ? sb.storage.from('photos').remove([p]) : null;
+
+const fmt = d => new Intl.DateTimeFormat('ar-SA-u-ca-gregory', { dateStyle: 'medium' }).format(new Date(d));
+const daysLeft = d => Math.round((new Date(d + 'T00:00') - new Date().setHours(0, 0, 0, 0)) / 86400000);
+function card(row, title, lines, tone) {
+  const c = el('button', 'card'); c.type = 'button';
+  let pic;
+  if (row.url) { pic = el('img', 'pic'); pic.src = row.url; pic.alt = ''; }
+  else pic = el('span', 'pic ' + tone, title[0]);
+  const info = el('span', 'info'); info.append(el('b', '', title), ...lines);
+  c.append(pic, info); c.onclick = () => openEdit(row);
+  return c;
+}
+function render() {
+  $('tabItems').setAttribute('aria-pressed', tab === 'items');
+  $('tabRems').setAttribute('aria-pressed', tab === 'rems');
+  $('q').hidden = tab !== 'items';
+  $('count').textContent = tab === 'items' ? items.length + ' من 30 غرض' : 'اضغط على أي تذكير لإضافته للتقويم أو تعديله';
+  const norm = s => s.toLowerCase().replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه');
+  const q = norm($('q').value.trim());
+  const list = tab === 'items'
+    ? items.filter(i => norm(i.name + ' ' + i.place).includes(q)).map((i, n) => card(i, i.name, [el('span', 'tag', i.place), el('span', 'muted', 'آخر تحديث: ' + fmt(i.placed_at))], 't' + n % 3))
+    : rems.map((r, n) => {
+      let text = 'كل يوم الساعة ' + (r.daily_time || '').slice(0, 5), due = false;
+      if (r.kind === 'expiry') {
+        const left = daysLeft(r.expires_on); due = left <= (r.days_before ?? 0);
+        text = left < 0 ? 'انتهى في ' + fmt(r.expires_on) : 'ينتهي ' + fmt(r.expires_on) + '، باقي ' + left + ' يوم';
+      }
+      return card(r, r.title, [el('span', due ? 'tag due' : 'muted', text)], 't' + n % 3);
+    });
+  $('list').replaceChildren(...list);
+  if (!list.length) $('list').append(el('p', 'empty', tab === 'items' ? (q ? 'ما لقينا شي.' : 'ما عندك أغراض. اضغط «أضف» وصوّر أول غرض.') : 'ما عندك تذكيرات.'));
+}
+
+/* إضافة وتعديل */
+function kindChanged() {
+  const daily = $('kind').value === 'daily';
+  $('timeBox').hidden = !daily; $('dateBox').hidden = daily;
+  $('time').required = tab === 'rems' && daily; $('date').required = tab === 'rems' && !daily;
+}
+function openEdit(row) {
+  editing = row || null; $('editForm').reset();
+  const isItem = tab === 'items';
+  $('editTitle').textContent = (row ? 'تعديل ' : 'إضافة ') + (isItem ? 'غرض' : 'تذكير');
+  $('nameLabel').textContent = isItem ? 'وش الغرض؟' : 'وش هو؟ (دواء، بطاقة...)';
+  $('itemFields').hidden = !isItem; $('remFields').hidden = isItem; $('place').required = isItem;
+  $('name').value = row ? (isItem ? row.name : row.title) : '';
+  if (row && isItem) $('place').value = row.place;
+  if (row && !isItem) { $('kind').value = row.kind; $('time').value = (row.daily_time || '09:00').slice(0, 5); $('date').value = row.expires_on || ''; $('before').value = row.days_before ?? 30; }
+  kindChanged();
+  $('current').hidden = !(row && row.url); if (row && row.url) $('current').src = row.url;
+  $('del').hidden = !row; $('del').textContent = 'حذف'; delete $('del').dataset.armed;
+  $('ics').hidden = !(row && !isItem);
+  $('edit').showModal();
+}
+$('kind').onchange = kindChanged;
+$('editForm').onsubmit = e => { e.preventDefault(); run($('save'), async () => {
+  const isItem = tab === 'items', file = $('photo').files[0];
+  const name = $('name').value.trim(), place = $('place').value.trim();
+  if (!name || (isItem && !place)) return;
+  const added = file ? await upload(file) : null;
+  const old = editing && editing.photo_path;
+  let row;
+  if (isItem) {
+    row = { name, place };
+    if (!editing || editing.place !== place) row.placed_at = new Date().toISOString();
+  } else {
+    const daily = $('kind').value === 'daily';
+    row = { title: name, kind: $('kind').value, daily_time: daily ? $('time').value : null, expires_on: daily ? null : $('date').value, days_before: daily ? null : Number($('before').value || 0) };
+  }
+  if (added) row.photo_path = added;
+  const t = sb.from(isItem ? 'items' : 'reminders');
+  const res = editing ? await t.update(row).eq('id', editing.id) : await t.insert(row);
+  if (res.error) { await dropPhoto(added); throw res.error; }
+  if (added) await dropPhoto(old);
+  $('edit').close(); await load();
+}); };
+$('del').onclick = () => {
+  if (!$('del').dataset.armed) { $('del').dataset.armed = '1'; $('del').textContent = 'اضغط مرة ثانية للتأكيد'; return; }
+  run($('del'), async () => {
+    must(await sb.from(tab === 'items' ? 'items' : 'reminders').delete().eq('id', editing.id));
+    await dropPhoto(editing.photo_path); $('edit').close(); await load();
+  });
+};
+/* تذكير حقيقي عن طريق تقويم الجوال */
+$('ics').onclick = () => {
+  const r = editing, p = n => String(n).padStart(2, '0');
+  const day = d => d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate());
+  const title = r.title.replace(/[\\;,]/g, '\\$&').replace(/[\r\n]+/g, ' ');
+  let start, extra = [], trigger = 'PT0M';
+  if (r.kind === 'daily') { start = 'DTSTART:' + day(new Date()) + 'T' + r.daily_time.slice(0, 5).replace(':', '') + '00'; extra = ['DURATION:PT15M', 'RRULE:FREQ=DAILY']; }
+  else {
+    const d = new Date(r.expires_on + 'T09:00'); d.setDate(d.getDate() - (r.days_before || 0));
+    start = 'DTSTART:' + day(d) + 'T090000'; extra = ['DURATION:PT15M'];
+  }
+  const text = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//wain//AR', 'BEGIN:VEVENT', 'UID:' + r.id, 'DTSTAMP:' + new Date().toISOString().replace(/[-:]|\.\d{3}/g, ''), start, ...extra, 'SUMMARY:' + title, 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + title, 'TRIGGER:' + trigger, 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+  const a = el('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/calendar' })); a.download = 'reminder.ics';
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+};
+
+/* إعدادات الحساب */
+$('account').onclick = () => run($('account'), async () => {
+  $('who').textContent = user.email; $('enroll').hidden = true;
+  const f = must(await sb.auth.mfa.listFactors());
+  const on = f.totp.length > 0;
+  $('mfaState').textContent = on ? 'التحقق بخطوتين: مفعّل ✅' : 'التحقق بخطوتين: غير مفعّل';
+  $('mfaOn').hidden = on; $('mfaOff').hidden = !on; factorId = on ? f.totp[0].id : null;
+  $('settings').showModal();
+});
+$('mfaOn').onclick = () => run($('mfaOn'), async () => {
+  const all = must(await sb.auth.mfa.listFactors()).all;
+  for (const f of all) if (f.status !== 'verified') await sb.auth.mfa.unenroll({ factorId: f.id });
+  const d = must(await sb.auth.mfa.enroll({ factorType: 'totp' }));
+  factorId = d.id; $('qr').src = d.totp.qr_code; $('secret').textContent = d.totp.secret; $('uri').href = d.totp.uri; $('enroll').hidden = false;
+});
+$('enrollForm').onsubmit = e => { e.preventDefault(); run(e.submitter, async () => {
+  must(await sb.auth.mfa.challengeAndVerify({ factorId, code: $('code2').value.trim() }));
+  $('code2').value = ''; $('settings').close(); say('تفعّل التحقق بخطوتين.');
+}); };
+$('mfaOff').onclick = () => run($('mfaOff'), async () => {
+  must(await sb.auth.mfa.unenroll({ factorId })); await sb.auth.refreshSession(); $('settings').close(); say('توقف التحقق بخطوتين.');
+});
+$('changePass').onsubmit = e => { e.preventDefault(); run(e.submitter, async () => {
+  if (!strong($('pass3').value)) return say(weakMsg);
+  must(await sb.auth.updateUser({ password: $('pass3').value })); $('pass3').value = ''; $('settings').close(); say('تغيرت كلمة المرور.');
+}); };
+$('changeMail').onsubmit = e => { e.preventDefault(); run(e.submitter, async () => {
+  must(await sb.auth.updateUser({ email: $('mail3').value.trim() }, { emailRedirectTo: here })); $('mail3').value = ''; $('settings').close(); say('أكد التغيير من الرسائل اللي وصلت لبريدك.');
+}); };
+const out = scope => async () => { await sb.auth.signOut({ scope }); $('settings').close(); await route(); };
+$('logout').onclick = out('local');
+$('logoutAll').onclick = out('global');
+
+$('add').onclick = () => openEdit(null);
+$('tabItems').onclick = () => { tab = 'items'; render(); };
+$('tabRems').onclick = () => { tab = 'rems'; render(); };
+$('q').oninput = render;
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
+sb.auth.onAuthStateChange(ev => {
+  if (ev === 'PASSWORD_RECOVERY') recovering = true;
+  if (ev === 'PASSWORD_RECOVERY' || ev === 'SIGNED_OUT') setTimeout(() => route().catch(e => say(explain(e))), 0);
+});
+route().catch(e => { show('auth'); say(explain(e)); });
+</script>
+</body>
+</html>
