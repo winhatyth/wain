@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-tW475dQo/gtxWQjE19hN6Zv0vhrA/H3qYGpG6bhyqZQ=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https://iyyyoijztmkwbxwfihtz.supabase.co data: blob:; connect-src https://iyyyoijztmkwbxwfihtz.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-LWv389nntROday41MI96AD/EiBKG3qwDeYQoz/Vn/vI=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https://iyyyoijztmkwbxwfihtz.supabase.co data: blob:; connect-src https://iyyyoijztmkwbxwfihtz.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -60,6 +60,9 @@ dialog::backdrop{background:rgba(20,10,50,.65)}
 #add{border:0;font-size:1.1rem;box-shadow:0 8px 24px rgba(70,35,170,.35)}
 #settings h2:focus{outline:0}
 .zone{border-top:1px solid var(--line);margin-top:20px;padding-top:8px}
+.lent{background:#4fd1c2;color:#06312c}
+#chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+#chips button{padding:8px 14px;border-radius:999px;font-weight:500;max-width:100%;overflow-wrap:anywhere}
 #toast{position:fixed;top:calc(10px + env(safe-area-inset-top));left:16px;right:16px;max-width:448px;margin:auto;background:#211a3d;color:#fff;border:2px solid #ffc53d;border-radius:14px;padding:10px 14px;inset-block-end:auto}
 </style>
 </head>
@@ -87,7 +90,7 @@ dialog::backdrop{background:rgba(20,10,50,.65)}
 <section id="app" hidden>
   <div class="hero"><div class="brand"><img src="icon.png" alt=""><h1>وين حطيته؟</h1></div><button id="account" aria-label="إعدادات الحساب">⚙️</button></div>
   <div class="tabs"><button id="tabItems">📦 أغراضي</button><button id="tabRems">🔔 ذكرني</button></div>
-  <input id="q" type="search" placeholder="دوّر باسم الغرض أو المكان" aria-label="بحث">
+  <input id="q" type="search" placeholder="دوّر باسم الغرض أو المكان أو الشخص" aria-label="بحث">
   <p class="muted" id="count"></p>
   <div id="list"></div>
   <button class="primary" id="add">📷 أضف</button>
@@ -99,7 +102,10 @@ dialog::backdrop{background:rgba(20,10,50,.65)}
   <img id="current" alt="الصورة الحالية" hidden>
   <label>صورة<input id="photo" type="file" accept="image/*"></label>
   <label><span id="nameLabel"></span><input id="name" maxlength="60" required></label>
-  <div id="itemFields"><label>وين حطيته؟<input id="place" maxlength="120"></label></div>
+  <div id="itemFields"><label>وين حطيته؟<input id="place" maxlength="120"></label>
+    <div id="chips" role="group" aria-label="أماكن جاهزة"></div>
+    <label>سلفته لأحد؟ (اختياري)<input id="lent" maxlength="60" placeholder="اسم الشخص" autocomplete="off"></label>
+    <button type="button" class="wide" id="returned">✅ رجع لي</button></div>
   <div id="remFields">
     <select id="kind" aria-label="نوع التذكير"><option value="daily">كل يوم</option><option value="expiry">قبل الانتهاء</option></select>
     <div id="timeBox"><label>الساعة<input id="time" type="time" value="09:00"></label></div>
@@ -262,11 +268,12 @@ function render() {
   $('tabItems').setAttribute('aria-pressed', tab === 'items');
   $('tabRems').setAttribute('aria-pressed', tab === 'rems');
   $('q').hidden = tab !== 'items';
-  $('count').textContent = tab === 'items' ? items.length + ' من 30 غرض' : 'اضغط على أي تذكير لإضافته للتقويم أو تعديله';
+  const out_ = items.filter(i => i.lent_to).length;
+  $('count').textContent = tab === 'items' ? items.length + ' من 30 غرض' + (out_ ? '، منها ' + out_ + ' مسلّف' : '') : 'اضغط على أي تذكير لإضافته للتقويم أو تعديله';
   const norm = s => s.toLowerCase().replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه');
   const q = norm($('q').value.trim());
   const list = tab === 'items'
-    ? items.filter(i => norm(i.name + ' ' + i.place).includes(q)).map((i, n) => card(i, i.name, [el('span', 'tag', i.place), el('span', 'muted', 'آخر تحديث: ' + ago(i.placed_at))], 't' + n % 3))
+    ? items.filter(i => norm(i.name + ' ' + i.place + ' ' + (i.lent_to || '')).includes(q)).map((i, n) => card(i, i.name, [el('span', 'tag', i.place), ...(i.lent_to ? [el('span', 'tag lent', 'عند ' + i.lent_to), el('span', 'muted', 'سلفته: ' + ago(i.lent_at))] : []), el('span', 'muted', 'آخر تحديث: ' + ago(i.placed_at))], 't' + n % 3))
     : rems.map((r, n) => {
       let text = 'كل يوم الساعة ' + (r.daily_time || '').slice(0, 5), due = false;
       if (r.kind === 'expiry') {
@@ -284,6 +291,23 @@ function render() {
   }
 }
 
+/* أماكن جاهزة: أماكنك الأكثر استخدامًا أول، وبعدها المقترحة */
+function drawChips() {
+  const used = new Map();
+  for (const i of items) used.set(i.place, (used.get(i.place) || 0) + 1);
+  const mine = [...used].sort((a, b) => b[1] - a[1]).map(x => x[0]).filter(p => p.length <= 24).slice(0, 4);
+  const all = [...new Set([...mine, 'الدرج', 'الدولاب', 'الخزنة', 'السيارة', 'الشنطة', 'المطبخ'])];
+  $('chips').replaceChildren(...all.map(p => {
+    const b = el('button', '', p); b.type = 'button';
+    b.setAttribute('aria-pressed', $('place').value.trim() === p);
+    b.onclick = () => { $('place').value = p; markChips(); };
+    return b;
+  }));
+}
+function markChips() { for (const b of $('chips').children) b.setAttribute('aria-pressed', b.textContent === $('place').value.trim()); }
+$('place').oninput = markChips;
+$('returned').onclick = () => { $('lent').value = ''; $('editForm').requestSubmit($('save')); };
+
 /* إضافة وتعديل */
 function kindChanged() {
   const daily = $('kind').value === 'daily';
@@ -297,8 +321,10 @@ function openEdit(row) {
   $('nameLabel').textContent = isItem ? 'وش الغرض؟' : 'وش هو؟ (دواء، بطاقة...)';
   $('itemFields').hidden = !isItem; $('remFields').hidden = isItem; $('place').required = isItem;
   $('name').value = row ? (isItem ? row.name : row.title) : '';
-  if (row && isItem) $('place').value = row.place;
+  if (row && isItem) { $('place').value = row.place; $('lent').value = row.lent_to || ''; }
   if (row && !isItem) { $('kind').value = row.kind; $('time').value = (row.daily_time || '09:00').slice(0, 5); $('date').value = row.expires_on || ''; $('before').value = row.days_before ?? 30; }
+  if (isItem) drawChips();
+  $('returned').hidden = !(row && isItem && row.lent_to);
   kindChanged();
   $('current').hidden = !(row && row.url); if (row && row.url) $('current').src = row.url;
   $('del').hidden = !row; $('del').textContent = 'حذف'; delete $('del').dataset.armed;
@@ -316,6 +342,8 @@ $('editForm').onsubmit = e => { e.preventDefault(); run($('save'), async () => {
   if (isItem) {
     row = { name, place };
     if (!editing || editing.place !== place) row.placed_at = new Date().toISOString();
+    const lent = $('lent').value.trim() || null;
+    if (lent !== ((editing && editing.lent_to) || null)) { row.lent_to = lent; row.lent_at = lent ? new Date().toISOString() : null; }
   } else {
     const daily = $('kind').value === 'daily';
     row = { title: name, kind: $('kind').value, daily_time: daily ? $('time').value : null, expires_on: daily ? null : $('date').value, days_before: daily ? null : Number($('before').value || 0) };
