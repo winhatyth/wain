@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-c4j3Rb0yY6tKd8iBplHN+3xJeGG99VEyRGRz29vlnMY=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https://iyyyoijztmkwbxwfihtz.supabase.co data: blob:; connect-src https://iyyyoijztmkwbxwfihtz.supabase.co; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-tY7cb6/Mwuq8qxnTCnXD2QMRxxrMM7usJvcp8p0AkEk=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https://iyyyoijztmkwbxwfihtz.supabase.co data: blob:; connect-src https://iyyyoijztmkwbxwfihtz.supabase.co; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -70,6 +70,9 @@ dialog::backdrop{background:rgba(20,10,50,.65)}
 #chips button{padding:8px 14px;border-radius:999px;font-weight:500;max-width:100%;overflow-wrap:anywhere}
 #push{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:12px 14px;margin-bottom:12px}
 #push p{margin:0}
+#inapp{background:#ffe29a;color:#3a2a00;border-radius:20px;padding:14px 16px;margin-bottom:12px}
+#inapp p{margin:0 0 6px}
+#inappUrl{display:block;direction:ltr;text-align:center;user-select:all;-webkit-user-select:all;overflow-wrap:anywhere}
 #toast{position:fixed;z-index:3;top:calc(10px + env(safe-area-inset-top));left:16px;right:16px;max-width:448px;margin:auto;background:#211a3d;color:#fff;border:2px solid #ffc53d;border-radius:14px;padding:10px 14px;inset-block-end:auto}
 </style>
 </head>
@@ -77,6 +80,12 @@ dialog::backdrop{background:rgba(20,10,50,.65)}
 <main>
 <section id="auth" hidden>
   <div class="hero"><div class="brand"><img src="icon.png" alt=""><div><h1>وين حطيته؟</h1><p>صوّر غرضك واكتب مكانه</p></div></div></div>
+  <div id="inapp" hidden>
+    <p><b>افتحه في المتصفح عشان تقدر تدخل</b></p>
+    <p>الدخول بحساب Google ما يشتغل من داخل هذا التطبيق. انسخ الرابط، وافتح Safari أو Chrome، والصقه هناك.</p>
+    <code id="inappUrl"></code>
+    <button class="primary wide" id="copyUrl">انسخ الرابط</button>
+  </div>
   <button class="primary wide" id="google">الدخول بحساب Google</button>
   <p class="muted">أول مرة؟ نفس الزر يسوي لك حساب. بالمتابعة أنت توافق على <a href="privacy.html">سياسة الخصوصية</a>.</p>
   <h3>أو بالبريد، لمن عنده حساب</h3>
@@ -207,6 +216,18 @@ $('authForm').onsubmit = e => { e.preventDefault(); run($('signin'), async () =>
   $('password').value = '';
   await route();
 }); };
+/* متصفحات تيك توك وسناب وغيرها يرفضها Google */
+const ua = navigator.userAgent;
+const inApp = !navigator.standalone && (/musical_ly|Bytedance|TikTok|trill|Snapchat|Instagram|FBAN|FBAV|Twitter|; wv\)/i.test(ua) || (/iPhone|iPad|iPod/.test(ua) && !/Safari\//.test(ua)));
+$('inapp').hidden = !inApp; $('google').hidden = inApp; $('inappUrl').textContent = here;
+$('copyUrl').onclick = async () => {
+  let ok = false;
+  try { await navigator.clipboard.writeText(here); ok = true; } catch {
+    getSelection().selectAllChildren($('inappUrl'));
+    try { ok = document.execCommand('copy'); } catch { /* ينسخه بنفسه */ }
+  }
+  say(ok ? 'انتسخ ✅ افتح Safari أو Chrome والصقه.' : 'اضغط مطولًا على الرابط وانسخه.');
+};
 $('google').onclick = () => run($('google'), async () => {
   must(await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: here, queryParams: { prompt: 'select_account' } } }));
 });
