@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-0vUDq6MJi5wTXFDAi5xzO5IzaD+c/2Otst15zdXalI8=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src https://iyyyoijztmkwbxwfihtz.supabase.co data: blob:; connect-src https://iyyyoijztmkwbxwfihtz.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-nz6bYHHcqjDD8dW/v5QE89ILkUqDfm7NUY2shL3nYIQ=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src https://iyyyoijztmkwbxwfihtz.supabase.co data: blob:; connect-src https://iyyyoijztmkwbxwfihtz.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -32,6 +32,8 @@ button:disabled{opacity:.5}
 .t0{background:#ffc53d}.t1{background:#4fd1c2}.t2{background:#ff9a8f}
 .info{flex:1;min-width:0;overflow-wrap:anywhere;display:flex;flex-direction:column;align-items:flex-start}
 .tag{background:#ffe29a;color:#3a2a00;border-radius:8px;padding:0 10px}
+a{color:#5a34cf}@media (prefers-color-scheme:dark){a{color:#b9a3ff}}
+.danger{background:#c92f2f;border-color:#c92f2f;color:#fff}
 .due{background:#c92f2f;color:#fff}
 .muted{color:var(--mute);font-size:.9rem}
 .empty{text-align:center;color:var(--mute);border:2px dashed var(--line);border-radius:18px;padding:28px 14px}
@@ -54,6 +56,7 @@ dialog::backdrop{background:rgba(20,10,50,.65)}
     <button class="primary wide" id="signin">دخول</button>
     <button type="button" class="wide" id="signup">إنشاء حساب</button>
     <button type="button" class="wide" id="forgot">نسيت كلمة المرور</button>
+    <p class="muted">بإنشاء حساب أنت توافق على <a href="privacy.html">سياسة الخصوصية</a>.</p>
   </form>
 </section>
 <section id="mfa" hidden>
@@ -110,6 +113,13 @@ dialog::backdrop{background:rgba(20,10,50,.65)}
   <form id="changeMail"><input id="mail3" type="email" required aria-label="البريد الجديد" dir="ltr"><button class="wide">تغيير</button></form>
   <button class="wide" id="logout">تسجيل خروج</button>
   <button class="wide" id="logoutAll">خروج من كل الأجهزة</button>
+  <p><a href="privacy.html">سياسة الخصوصية</a></p>
+  <button class="wide danger" id="delAcc">حذف الحساب</button>
+  <form id="delAccForm" hidden>
+    <p>بينحذف حسابك وكل أغراضك وتذكيراتك وصورك نهائيًا، وما نقدر نرجعها.</p>
+    <label>للتأكيد اكتب: حذف<input id="delWord" autocomplete="off" required></label>
+    <button class="wide danger">احذف حسابي نهائيًا</button>
+  </form>
   <button class="wide" data-close>إغلاق</button>
 </dialog>
 <div id="toast" role="status" hidden></div>
@@ -127,6 +137,9 @@ function say(t) { $('toast').textContent = t; $('toast').hidden = !t; clearTimeo
 function explain(err) {
   const m = (err && err.message) || '';
   if (/ITEM_LIMIT/.test(m)) return 'وصلت حد الخطة المجانية (30 غرض).';
+  if (/REMINDER_LIMIT/.test(m)) return 'وصلت حد التذكيرات (30 تذكير).';
+  if (/PHOTO_LIMIT/.test(m)) return 'ما انرفعت الصورة. ممكن وصلت حد الصور، احذف صور قديمة وجرّب.';
+  if (/signups? not allowed|signup.*disabled/i.test(m)) return 'التسجيل مقفل حاليًا.';
   if (/Invalid login/i.test(m)) return 'البريد أو كلمة المرور غلط.';
   if (/not confirmed/i.test(m)) return 'أكد بريدك من الرسالة اللي وصلتك أول.';
   if (/rate limit|too many/i.test(m)) return 'محاولات كثيرة، انتظر شوي وجرّب.';
@@ -204,7 +217,8 @@ async function upload(file) {
     c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
     const blob = await new Promise(ok => c.toBlob(ok, 'image/jpeg', .75));
     const path = user.id + '/' + crypto.randomUUID() + '.jpg';
-    must(await sb.storage.from('photos').upload(path, blob, { contentType: 'image/jpeg' }));
+    const up = await sb.storage.from('photos').upload(path, blob, { contentType: 'image/jpeg' });
+    if (up.error) throw /row-level security/i.test(up.error.message) ? new Error('PHOTO_LIMIT') : up.error;
     return path;
   } finally { URL.revokeObjectURL(src); }
 }
@@ -311,6 +325,7 @@ $('ics').onclick = () => {
 /* إعدادات الحساب */
 $('account').onclick = () => run($('account'), async () => {
   $('who').textContent = user.email; $('enroll').hidden = true;
+  $('delAccForm').hidden = true; $('delAccForm').reset();
   const f = must(await sb.auth.mfa.listFactors());
   const on = f.totp.length > 0;
   $('mfaState').textContent = on ? 'التحقق بخطوتين: مفعّل ✅' : 'التحقق بخطوتين: غير مفعّل';
@@ -336,6 +351,24 @@ $('changePass').onsubmit = e => { e.preventDefault(); run(e.submitter, async () 
 }); };
 $('changeMail').onsubmit = e => { e.preventDefault(); run(e.submitter, async () => {
   must(await sb.auth.updateUser({ email: $('mail3').value.trim() }, { emailRedirectTo: here })); $('mail3').value = ''; $('settings').close(); say('أكد التغيير من الرسائل اللي وصلت لبريدك.');
+}); };
+/* حذف الحساب: نجرب أول، وما نحذف الصور إلا إذا الخادم جاهز للحذف */
+$('delAcc').onclick = () => { $('delAccForm').hidden = false; $('delWord').focus(); };
+$('delAccForm').onsubmit = e => { e.preventDefault(); run(e.submitter, async () => {
+  if ($('delWord').value.trim() !== 'حذف') return say('اكتب كلمة «حذف» للتأكيد.');
+  let res = await sb.rpc('delete_my_account');
+  if (res.error && /PHOTOS_LEFT/.test(res.error.message)) {
+    const box = sb.storage.from('photos');
+    for (let n = 0; n < 10; n++) {
+      const files = must(await box.list(user.id, { limit: 100 }));
+      if (!files.length) break;
+      must(await box.remove(files.map(f => user.id + '/' + f.name)));
+    }
+    res = await sb.rpc('delete_my_account');
+  }
+  must(res);
+  await sb.auth.signOut({ scope: 'local' });
+  await route(); say('انحذف حسابك وكل بياناتك.');
 }); };
 const out = scope => async () => { await sb.auth.signOut({ scope }); $('settings').close(); await route(); };
 $('logout').onclick = out('local');
