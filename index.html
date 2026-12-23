@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-tY7cb6/Mwuq8qxnTCnXD2QMRxxrMM7usJvcp8p0AkEk=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https://iyyyoijztmkwbxwfihtz.supabase.co data: blob:; connect-src https://iyyyoijztmkwbxwfihtz.supabase.co; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-7YwCKB5SFRvOFpvB3y/Q/g9wVNtCfZaj4P+GE7wAySA=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https://iyyyoijztmkwbxwfihtz.supabase.co data: blob:; connect-src https://iyyyoijztmkwbxwfihtz.supabase.co; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -251,7 +251,7 @@ $('mfaForm').onsubmit = e => { e.preventDefault(); run(e.submitter, async () => 
 async function route() {
   const { session } = must(await sb.auth.getSession());
   user = session ? session.user : null;
-  if (!user) { try { localStorage.removeItem('photoUrls'); } catch { /* */ } items = []; rems = []; $('list').replaceChildren(); document.querySelectorAll('dialog[open]').forEach(d => d.close()); return show('auth'); }
+  if (!user) { wants = null; try { localStorage.removeItem('photoUrls'); } catch { /* */ } items = []; rems = []; $('list').replaceChildren(); document.querySelectorAll('dialog[open]').forEach(d => d.close()); return show('auth'); }
   const aal = must(await sb.auth.mfa.getAuthenticatorAssuranceLevel());
   if (aal.nextLevel === 'aal2' && aal.currentLevel !== 'aal2') {
     const f = must(await sb.auth.mfa.listFactors());
@@ -321,6 +321,7 @@ function render() {
   if (tab === 'family') {
     $('q').hidden = true; $('list').className = '';
     const box = el('div', 'empty'); box.append(el('h2', '', 'قريبًا'), el('p', '', 'بتقدر تشارك أغراض البيت مع أهلك، وتبقى أغراضك الخاصة لك وحدك.'));
+    drawInterest(box);
     return $('list').replaceChildren(box);
   }
   $('q').hidden = tab !== 'items';
@@ -369,6 +370,26 @@ function drawChips() {
 function markChips() { const k = placeKey($('place').value); for (const b of $('chips').children) b.setAttribute('aria-pressed', placeKey(b.textContent) === k); }
 $('place').oninput = markChips;
 $('returned').onclick = () => { $('lent').value = ''; $('editForm').requestSubmit($('save')); };
+
+/* الاهتمام بميزة العائلة */
+let wants = null;
+function drawInterest(box) {
+  const p = el('p', '', ''), b = el('button', 'wide'); b.type = 'button';
+  const paint = () => {
+    p.textContent = wants ? 'سجّلنا اهتمامك ✅ بتلقاها هنا أول ما تجهز.' : 'تبيها؟ اضغط الزر، وإذا كثروا اللي يبونها نسويها أسرع.';
+    b.textContent = wants ? 'إلغاء' : '🙋 أبيها، علّموني'; b.className = wants ? 'wide' : 'primary wide';
+  };
+  b.onclick = () => run(b, async () => {
+    const t = sb.from('family_interest');
+    if (wants) must(await t.delete().eq('user_id', user.id));
+    else { const res = await t.insert({ user_id: user.id }); if (res.error && res.error.code !== '23505') throw res.error; }
+    wants = !wants; paint();
+  });
+  b.hidden = p.hidden = true; box.append(p, b);
+  const start = () => { paint(); b.hidden = p.hidden = false; };
+  if (wants !== null) return start();
+  sb.from('family_interest').select('user_id').eq('user_id', user.id).then(res => { if (!res.error) { wants = res.data.length > 0; start(); } });
+}
 
 /* إضافة وتعديل */
 function kindChanged() {
