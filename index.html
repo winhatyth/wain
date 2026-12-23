@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-LWv389nntROday41MI96AD/EiBKG3qwDeYQoz/Vn/vI=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https://iyyyoijztmkwbxwfihtz.supabase.co data: blob:; connect-src https://iyyyoijztmkwbxwfihtz.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-pKplutWCecFFNKWwUabVviYshQXKM+BZyk5buZIvlzo=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https://iyyyoijztmkwbxwfihtz.supabase.co data: blob:; connect-src https://iyyyoijztmkwbxwfihtz.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -292,19 +292,24 @@ function render() {
 }
 
 /* أماكن جاهزة: أماكنك الأكثر استخدامًا أول، وبعدها المقترحة */
+const placeKey = p => p.trim().toLowerCase().replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/\s+/g, ' ')
+  .replace(/^(في|داخل) /, '').replace(/^بال/, 'ال').replace(/^ال/, '');
 function drawChips() {
+  const ready = new Map(['الدرج', 'الدولاب', 'الخزنة', 'السيارة', 'الشنطة', 'المطبخ'].map(p => [placeKey(p), p]));
   const used = new Map();
-  for (const i of items) used.set(i.place, (used.get(i.place) || 0) + 1);
-  const mine = [...used].sort((a, b) => b[1] - a[1]).map(x => x[0]).filter(p => p.length <= 24).slice(0, 4);
-  const all = [...new Set([...mine, 'الدرج', 'الدولاب', 'الخزنة', 'السيارة', 'الشنطة', 'المطبخ'])];
-  $('chips').replaceChildren(...all.map(p => {
+  for (const i of items) {
+    const k = placeKey(i.place), u = used.get(k) || { n: 0, label: ready.get(k) || i.place };
+    u.n++; used.set(k, u);
+  }
+  const mine = [...used].filter(x => x[1].label.length <= 24).sort((a, b) => b[1].n - a[1].n).slice(0, 4).map(x => [x[0], x[1].label]);
+  $('chips').replaceChildren(...[...new Map([...mine, ...ready]).values()].map(p => {
     const b = el('button', '', p); b.type = 'button';
-    b.setAttribute('aria-pressed', $('place').value.trim() === p);
     b.onclick = () => { $('place').value = p; markChips(); };
     return b;
   }));
+  markChips();
 }
-function markChips() { for (const b of $('chips').children) b.setAttribute('aria-pressed', b.textContent === $('place').value.trim()); }
+function markChips() { const k = placeKey($('place').value); for (const b of $('chips').children) b.setAttribute('aria-pressed', placeKey(b.textContent) === k); }
 $('place').oninput = markChips;
 $('returned').onclick = () => { $('lent').value = ''; $('editForm').requestSubmit($('save')); };
 
