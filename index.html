@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Mhs2vZltd3ETqCc4owcaQmqFSruJeYl+yIVXFVhox1o=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https://iyyyoijztmkwbxwfihtz.supabase.co data: blob:; connect-src https://iyyyoijztmkwbxwfihtz.supabase.co; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-c4j3Rb0yY6tKd8iBplHN+3xJeGG99VEyRGRz29vlnMY=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https://iyyyoijztmkwbxwfihtz.supabase.co data: blob:; connect-src https://iyyyoijztmkwbxwfihtz.supabase.co; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -10,6 +10,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" type="image/png" href="icon.png">
+<meta name="description" content="وين حطيته؟ تطبيق مجاني تصوّر فيه أغراضك وتكتب مكانها، وتلقاها بسرعة، ويذكرك بمواعيدك.">
 <title>وين حطيته؟</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap">
 <style>
@@ -76,13 +77,14 @@ dialog::backdrop{background:rgba(20,10,50,.65)}
 <main>
 <section id="auth" hidden>
   <div class="hero"><div class="brand"><img src="icon.png" alt=""><div><h1>وين حطيته؟</h1><p>صوّر غرضك واكتب مكانه</p></div></div></div>
+  <button class="primary wide" id="google">الدخول بحساب Google</button>
+  <p class="muted">أول مرة؟ نفس الزر يسوي لك حساب. بالمتابعة أنت توافق على <a href="privacy.html">سياسة الخصوصية</a>.</p>
+  <h3>أو بالبريد، لمن عنده حساب</h3>
   <form id="authForm">
     <label>البريد<input id="email" type="email" autocomplete="username" required dir="ltr"></label>
     <label>كلمة المرور<input id="password" type="password" autocomplete="current-password" required dir="ltr"></label>
-    <button class="primary wide" id="signin">دخول</button>
-    <button type="button" class="wide" id="signup">إنشاء حساب</button>
+    <button class="wide" id="signin">دخول</button>
     <button type="button" class="wide" id="forgot">نسيت كلمة المرور</button>
-    <p class="muted">بإنشاء حساب أنت توافق على <a href="privacy.html">سياسة الخصوصية</a>.</p>
   </form>
 </section>
 <section id="mfa" hidden>
@@ -145,10 +147,12 @@ dialog::backdrop{background:rgba(20,10,50,.65)}
   <button class="wide" id="pushOn2">🔔 فعّل الإشعارات</button>
   <button class="wide" id="pushTest">جرّب إشعار</button>
   <button class="wide" id="pushOff">إيقاف الإشعارات</button>
+  <div id="mailOnly">
   <h3>تغيير كلمة المرور</h3>
   <form id="changePass"><input id="pass3" type="password" autocomplete="new-password" required aria-label="كلمة المرور الجديدة" dir="ltr"><button class="wide">تغيير</button></form>
   <h3>تغيير البريد</h3>
   <form id="changeMail"><input id="mail3" type="email" required aria-label="البريد الجديد" dir="ltr"><button class="wide">تغيير</button></form>
+  </div>
   <button class="wide" id="logout">تسجيل خروج</button>
   <button class="wide" id="logoutAll">خروج من كل الأجهزة</button>
   <p><a href="privacy.html">سياسة الخصوصية</a></p>
@@ -184,7 +188,8 @@ function explain(err) {
   if (/Invalid login/i.test(m)) return 'البريد أو كلمة المرور غلط.';
   if (/not confirmed/i.test(m)) return 'أكد بريدك من الرسالة اللي وصلتك أول.';
   if (/rate limit|too many/i.test(m)) return 'محاولات كثيرة، انتظر شوي وجرّب.';
-  if (/not authorized/i.test(m)) return 'خدمة البريد الحالية ترسل لبريد مالك المشروع فقط.';
+  if (/not authorized/i.test(m)) return 'ما نقدر نرسل لهذا البريد حاليًا. جرّب الدخول بحساب Google.';
+  if (/access_denied|cancel/i.test(m)) return 'ما كمل الدخول. جرّب مرة ثانية.';
   return 'ما تمت العملية: ' + m;
 }
 function show(screen) { for (const s of ['auth', 'mfa', 'newpass', 'app']) $(s).hidden = s !== screen; }
@@ -202,12 +207,8 @@ $('authForm').onsubmit = e => { e.preventDefault(); run($('signin'), async () =>
   $('password').value = '';
   await route();
 }); };
-$('signup').onclick = () => run($('signup'), async () => {
-  if (!$('authForm').reportValidity()) return;
-  if (!strong($('password').value)) return say(weakMsg);
-  must(await sb.auth.signUp({ email: $('email').value.trim(), password: $('password').value, options: { emailRedirectTo: here } }));
-  $('password').value = '';
-  say('أرسلنا لك رسالة تأكيد. افتح الرابط اللي فيها.');
+$('google').onclick = () => run($('google'), async () => {
+  must(await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: here, queryParams: { prompt: 'select_account' } } }));
 });
 $('forgot').onclick = () => run($('forgot'), async () => {
   if (!$('email').reportValidity() || !$('email').value) return say('اكتب بريدك أول.');
@@ -229,7 +230,7 @@ $('mfaForm').onsubmit = e => { e.preventDefault(); run(e.submitter, async () => 
 async function route() {
   const { session } = must(await sb.auth.getSession());
   user = session ? session.user : null;
-  if (!user) { items = []; rems = []; $('list').replaceChildren(); document.querySelectorAll('dialog[open]').forEach(d => d.close()); return show('auth'); }
+  if (!user) { try { localStorage.removeItem('photoUrls'); } catch { /* */ } items = []; rems = []; $('list').replaceChildren(); document.querySelectorAll('dialog[open]').forEach(d => d.close()); return show('auth'); }
   const aal = must(await sb.auth.mfa.getAuthenticatorAssuranceLevel());
   if (aal.nextLevel === 'aal2' && aal.currentLevel !== 'aal2') {
     const f = must(await sb.auth.mfa.listFactors());
@@ -244,21 +245,31 @@ async function load() {
   items = must(await sb.from('items').select('*').order('placed_at', { ascending: false }));
   rems = must(await sb.from('reminders').select('*'));
   const paths = [...items, ...rems].map(x => x.photo_path).filter(Boolean);
-  const urls = new Map();
-  if (paths.length) for (const s of must(await sb.storage.from('photos').createSignedUrls(paths, 3600))) urls.set(s.path, s.signedUrl);
+  const urls = await photoUrls(paths);
   for (const x of [...items, ...rems]) x.url = urls.get(x.photo_path);
   render();
+}
+/* نحفظ روابط الصور أسبوع في الجهاز عشان ما تتحمل الصور من جديد كل مرة */
+async function photoUrls(paths) {
+  const now = Date.now(), week = 604800;
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem('photoUrls')) || {}; } catch { /* نبدأ من جديد */ }
+  const keep = {}, need = [];
+  for (const p of paths) { const c = saved[p]; if (c && c.until > now + 7200000) keep[p] = c; else need.push(p); }
+  if (need.length) for (const s of must(await sb.storage.from('photos').createSignedUrls(need, week))) if (s.signedUrl) keep[s.path] = { url: s.signedUrl, until: now + week * 1000 };
+  try { localStorage.setItem('photoUrls', JSON.stringify(keep)); } catch { /* التخزين مقفل */ }
+  return new Map(Object.entries(keep).map(([p, c]) => [p, c.url]));
 }
 async function upload(file) {
   const src = URL.createObjectURL(file), img = new Image();
   try {
     img.src = src; await img.decode();
-    const k = Math.min(1, 1200 / Math.max(img.width, img.height));
+    const k = Math.min(1, 900 / Math.max(img.width, img.height));
     const c = document.createElement('canvas'); c.width = img.width * k; c.height = img.height * k;
     c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
     const blob = await new Promise(ok => c.toBlob(ok, 'image/jpeg', .75));
     const path = user.id + '/' + crypto.randomUUID() + '.jpg';
-    const up = await sb.storage.from('photos').upload(path, blob, { contentType: 'image/jpeg' });
+    const up = await sb.storage.from('photos').upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000' });
     if (up.error) throw /row-level security/i.test(up.error.message) ? new Error('PHOTO_LIMIT') : up.error;
     return path;
   } finally { URL.revokeObjectURL(src); }
@@ -472,7 +483,7 @@ $('pushOff').onclick = () => run($('pushOff'), async () => { await dropPush(); d
 
 /* إعدادات الحساب */
 $('account').onclick = () => run($('account'), async () => {
-  $('who').textContent = user.email; $('enroll').hidden = true;
+  $('who').textContent = user.email; $('mailOnly').hidden = !((user.app_metadata || {}).providers || ['email']).includes('email'); $('enroll').hidden = true;
   $('delAccForm').hidden = true; $('delAccForm').reset();
   const f = must(await sb.auth.mfa.listFactors());
   const on = f.totp.length > 0;
@@ -533,7 +544,10 @@ sb.auth.onAuthStateChange(ev => {
   if (ev === 'PASSWORD_RECOVERY') recovering = true;
   if (ev === 'PASSWORD_RECOVERY' || ev === 'SIGNED_OUT') setTimeout(() => route().catch(e => say(explain(e))), 0);
 });
-route().catch(e => { show('auth'); say(explain(e)); });
+const back = new URLSearchParams(location.search + '&' + location.hash.slice(1));
+const failed = back.get('error_description') || back.get('error');
+if (failed) history.replaceState(null, '', here);
+route().then(() => { if (failed) say(explain(new Error(failed))); }).catch(e => { show('auth'); say(explain(e)); });
 </script>
 </body>
 </html>
