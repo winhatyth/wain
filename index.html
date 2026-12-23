@@ -2,11 +2,12 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-FLZaSvIRoTLwD267CwaJGju5y/48BVwDX31yoU5+n1k=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https://iyyyoijztmkwbxwfihtz.supabase.co data: blob:; connect-src https://iyyyoijztmkwbxwfihtz.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-X5Zrg6WjO2nHXoLN2mOjOgjRuuBvAayJnxIRFmL5IT8=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https://iyyyoijztmkwbxwfihtz.supabase.co data: blob:; connect-src https://iyyyoijztmkwbxwfihtz.supabase.co; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="وين حطيته؟">
+<link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" type="image/png" href="icon.png">
 <title>وين حطيته؟</title>
@@ -66,6 +67,8 @@ dialog::backdrop{background:rgba(20,10,50,.65)}
 .lent{background:#4fd1c2;color:#06312c}
 #chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
 #chips button{padding:8px 14px;border-radius:999px;font-weight:500;max-width:100%;overflow-wrap:anywhere}
+#push{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:12px 14px;margin-bottom:12px}
+#push p{margin:0}
 #toast{position:fixed;top:calc(10px + env(safe-area-inset-top));left:16px;right:16px;max-width:448px;margin:auto;background:#211a3d;color:#fff;border:2px solid #ffc53d;border-radius:14px;padding:10px 14px;inset-block-end:auto}
 </style>
 </head>
@@ -94,6 +97,12 @@ dialog::backdrop{background:rgba(20,10,50,.65)}
   <div class="hero"><div class="brand"><img src="icon.png" alt=""><h1>وين حطيته؟</h1></div><button id="account" aria-label="إعدادات الحساب">⚙️</button></div>
   <nav class="tabs" aria-label="الأقسام"><button id="tabItems"><span aria-hidden="true">📦</span>أغراضي</button><button id="tabRems"><span aria-hidden="true">🔔</span>ذكرني</button><button id="tabFam"><span aria-hidden="true">🏠</span>العائلة</button></nav>
   <input id="q" type="search" placeholder="دوّر باسم الغرض أو المكان أو الشخص" aria-label="بحث">
+  <div id="push" hidden>
+    <p id="pushText"></p>
+    <button class="primary wide" id="pushOn">🔔 فعّل الإشعارات</button>
+    <button class="wide" id="pushTest">جرّب إشعار</button>
+    <button class="wide" id="pushOff">إيقاف الإشعارات</button>
+  </div>
   <p class="muted" id="count"></p>
   <div id="list"></div>
   <button class="primary" id="add">📷 أضف</button>
@@ -165,6 +174,7 @@ function say(t) { $('toast').textContent = t; $('toast').hidden = !t; clearTimeo
 function explain(err) {
   const m = (err && err.message) || '';
   if (/ITEM_LIMIT/.test(m)) return 'وصلت حد الخطة المجانية (30 غرض).';
+  if (/PUSH_DENIED/.test(m)) return 'الإشعارات مرفوضة. افتح إعدادات الآيفون، ثم الإشعارات، ثم «وين حطيته؟»، واسمح بها.';
   if (/REMINDER_LIMIT/.test(m)) return 'وصلت حد التذكيرات (30 تذكير).';
   if (/PHOTO_LIMIT/.test(m)) return 'ما انرفعت الصورة. ممكن وصلت حد الصور، احذف صور قديمة وجرّب.';
   if (/signups? not allowed|signup.*disabled/i.test(m)) return 'التسجيل مقفل حاليًا.';
@@ -223,7 +233,7 @@ async function route() {
     factorId = f.totp[0].id; return show('mfa');
   }
   if (recovering) return show('newpass');
-  show('app'); await load();
+  show('app'); await load(); await syncPush();
 }
 
 /* البيانات والصور */
@@ -272,14 +282,16 @@ function render() {
   $('tabRems').setAttribute('aria-pressed', tab === 'rems');
   $('tabFam').setAttribute('aria-pressed', tab === 'family');
   $('add').hidden = $('count').hidden = tab === 'family';
+  $('push').hidden = tab !== 'rems';
   if (tab === 'family') {
     $('q').hidden = true; $('list').className = '';
     const box = el('div', 'empty'); box.append(el('h2', '', 'قريبًا'), el('p', '', 'بتقدر تشارك أغراض البيت مع أهلك، وتبقى أغراضك الخاصة لك وحدك.'));
     return $('list').replaceChildren(box);
   }
   $('q').hidden = tab !== 'items';
+  drawPush();
   const out_ = items.filter(i => i.lent_to).length;
-  $('count').textContent = tab === 'items' ? items.length + ' من 30 غرض' + (out_ ? '، منها ' + out_ + ' مسلّف' : '') : 'اضغط على أي تذكير لإضافته للتقويم أو تعديله';
+  $('count').textContent = tab === 'items' ? items.length + ' من 30 غرض' + (out_ ? '، منها ' + out_ + ' مسلّف' : '') : 'اضغط على أي تذكير لتعديله';
   const norm = s => s.toLowerCase().replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه');
   const q = norm($('q').value.trim());
   const list = tab === 'items'
@@ -343,7 +355,7 @@ function openEdit(row) {
   kindChanged();
   $('current').hidden = !(row && row.url); if (row && row.url) $('current').src = row.url;
   $('del').hidden = !row; $('del').textContent = 'حذف'; delete $('del').dataset.armed;
-  $('ics').hidden = !(row && !isItem);
+  $('ics').hidden = !(row && !isItem) || push === 'on';
   $('edit').showModal();
 }
 $('kind').onchange = kindChanged;
@@ -369,6 +381,7 @@ $('editForm').onsubmit = e => { e.preventDefault(); run($('save'), async () => {
   if (res.error) { await dropPhoto(added); throw res.error; }
   if (added) await dropPhoto(old);
   $('edit').close(); await load();
+  if (!isItem && push === 'off') say('انحفظ. فعّل الإشعارات فوق عشان ننبهك.');
 }); };
 $('del').onclick = () => {
   if (!$('del').dataset.armed) { $('del').dataset.armed = '1'; $('del').textContent = 'اضغط مرة ثانية للتأكيد'; return; }
@@ -392,6 +405,66 @@ $('ics').onclick = () => {
   const a = el('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/calendar' })); a.download = 'reminder.ics';
   document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 };
+
+/* الإشعارات */
+let push = 'off';
+const canPush = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+async function currentSub() {
+  if (!canPush()) return null;
+  const reg = await navigator.serviceWorker.getRegistration();
+  return reg ? reg.pushManager.getSubscription() : null;
+}
+async function saveSub(sub) {
+  const j = sub.toJSON();
+  must(await sb.from('push_subs').upsert({ user_id: user.id, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth,
+    tz: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Riyadh' }, { onConflict: 'endpoint' }));
+}
+async function syncPush() {
+  push = !canPush() ? 'none' : Notification.permission === 'denied' ? 'denied' : 'off';
+  if (push === 'off' && Notification.permission === 'granted') {
+    try { const sub = await currentSub(); if (sub) { await saveSub(sub); push = 'on'; } } catch (e) { console.warn(e); }
+  }
+  drawPush();
+}
+async function dropPush(all) {
+  try {
+    const sub = await currentSub();
+    if (all) await sb.from('push_subs').delete().eq('user_id', user.id);
+    else if (sub) await sb.from('push_subs').delete().eq('endpoint', sub.endpoint);
+    if (sub) await sub.unsubscribe();
+  } catch (e) { console.warn(e); }
+  push = 'off';
+}
+function drawPush() {
+  $('push').hidden = tab !== 'rems';
+  $('pushOn').hidden = push !== 'off';
+  $('pushTest').hidden = $('pushOff').hidden = push !== 'on';
+  $('pushText').textContent = {
+    on: 'الإشعارات مفعّلة على هذا الجهاز ✅',
+    off: 'فعّل الإشعارات عشان يجيك التذكير حتى لو التطبيق مسكّر.',
+    denied: explain(new Error('PUSH_DENIED')),
+    none: 'الإشعارات تشتغل من أيقونة التطبيق على الشاشة الرئيسية. إذا أنت فاتحه منها، احذف الأيقونة وضيفها من جديد.',
+  }[push];
+}
+$('pushOn').onclick = () => {
+  const asked = Notification.requestPermission();
+  run($('pushOn'), async () => {
+    const ok = await asked;
+    if (ok !== 'granted') { if (ok === 'denied') { push = 'denied'; drawPush(); throw new Error('PUSH_DENIED'); } return; }
+    await navigator.serviceWorker.register('sw.js');
+    const reg = await navigator.serviceWorker.ready;
+    const { key } = must(await sb.functions.invoke('notify', { body: { action: 'key' } }));
+    const raw = Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+    const before = await reg.pushManager.getSubscription(); if (before) await before.unsubscribe();
+    const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: raw });
+    try { await saveSub(sub); } catch (e) { await sub.unsubscribe(); throw e; }
+    push = 'on'; drawPush(); say('تفعّلت الإشعارات. اضغط «جرّب إشعار».');
+  });
+};
+$('pushTest').onclick = () => run($('pushTest'), async () => {
+  must(await sb.rpc('push_test')); say('أرسلناه. اطلع من التطبيق، المفروض يوصلك خلال دقيقة.');
+});
+$('pushOff').onclick = () => run($('pushOff'), async () => { await dropPush(); drawPush(); say('توقفت الإشعارات على هذا الجهاز.'); });
 
 /* إعدادات الحساب */
 $('account').onclick = () => run($('account'), async () => {
@@ -438,10 +511,11 @@ $('delAccForm').onsubmit = e => { e.preventDefault(); run(e.submitter, async () 
     res = await sb.rpc('delete_my_account');
   }
   must(res);
+  await dropPush();
   await sb.auth.signOut({ scope: 'local' });
   await route(); say('انحذف حسابك وكل بياناتك.');
 }); };
-const out = scope => async () => { await sb.auth.signOut({ scope }); $('settings').close(); await route(); };
+const out = scope => async () => { await dropPush(scope === 'global'); await sb.auth.signOut({ scope }); $('settings').close(); await route(); };
 $('logout').onclick = out('local');
 $('logoutAll').onclick = out('global');
 
