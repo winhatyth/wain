@@ -2,11 +2,13 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-nz6bYHHcqjDD8dW/v5QE89ILkUqDfm7NUY2shL3nYIQ=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src https://iyyyoijztmkwbxwfihtz.supabase.co data: blob:; connect-src https://iyyyoijztmkwbxwfihtz.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-tW475dQo/gtxWQjE19hN6Zv0vhrA/H3qYGpG6bhyqZQ=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https://iyyyoijztmkwbxwfihtz.supabase.co data: blob:; connect-src https://iyyyoijztmkwbxwfihtz.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="وين حطيته؟">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" type="image/png" href="icon.png">
 <title>وين حطيته؟</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap">
 <style>
@@ -43,13 +45,28 @@ dialog::backdrop{background:rgba(20,10,50,.65)}
 #current{max-width:100%;max-height:200px;display:block;margin:auto;border-radius:14px}
 #qr{width:200px;background:#fff;padding:8px;display:block;margin:auto}
 #secret{display:block;overflow-wrap:anywhere;direction:ltr;text-align:center;user-select:all}
+.brand{display:flex;align-items:center;gap:12px;min-width:0}
+.brand img{width:52px;height:52px;border-radius:14px;box-shadow:0 0 0 2px rgba(255,255,255,.35)}
+.brand p{margin:0;font-size:.95rem;line-height:1.4}
+.hero h1{font-size:1.5rem;line-height:1.3}
+.hero button{background:rgba(255,255,255,.18);border-color:transparent;min-width:46px;min-height:46px;padding:0}
+#list.grid{display:grid;grid-template-columns:1fr 1fr}
+.grid .card{flex-direction:column;align-items:stretch;gap:8px;padding:8px}
+.grid .pic{width:100%;height:auto;aspect-ratio:1;font-size:3rem}
+.grid .info{padding:0 4px 4px;gap:2px}
+.grid .empty{grid-column:1/-1}
+.card b{font-size:1.05rem;line-height:1.4}
+.empty{margin:0}.empty img{width:72px;border-radius:18px;display:block;margin:0 auto 12px}
+#add{border:0;font-size:1.1rem;box-shadow:0 8px 24px rgba(70,35,170,.35)}
+#settings h2:focus{outline:0}
+.zone{border-top:1px solid var(--line);margin-top:20px;padding-top:8px}
 #toast{position:fixed;top:calc(10px + env(safe-area-inset-top));left:16px;right:16px;max-width:448px;margin:auto;background:#211a3d;color:#fff;border:2px solid #ffc53d;border-radius:14px;padding:10px 14px;inset-block-end:auto}
 </style>
 </head>
 <body>
 <main>
 <section id="auth" hidden>
-  <div class="hero"><h1>وين حطيته؟</h1></div>
+  <div class="hero"><div class="brand"><img src="icon.png" alt=""><div><h1>وين حطيته؟</h1><p>صوّر غرضك واكتب مكانه</p></div></div></div>
   <form id="authForm">
     <label>البريد<input id="email" type="email" autocomplete="username" required dir="ltr"></label>
     <label>كلمة المرور<input id="password" type="password" autocomplete="current-password" required dir="ltr"></label>
@@ -68,7 +85,7 @@ dialog::backdrop{background:rgba(20,10,50,.65)}
   <form id="passForm"><input id="pass2" type="password" autocomplete="new-password" required aria-label="كلمة المرور الجديدة" dir="ltr"><button class="primary wide">حفظ</button></form>
 </section>
 <section id="app" hidden>
-  <div class="hero"><h1>وين حطيته؟</h1><button id="account" aria-label="إعدادات الحساب">⚙️</button></div>
+  <div class="hero"><div class="brand"><img src="icon.png" alt=""><h1>وين حطيته؟</h1></div><button id="account" aria-label="إعدادات الحساب">⚙️</button></div>
   <div class="tabs"><button id="tabItems">📦 أغراضي</button><button id="tabRems">🔔 ذكرني</button></div>
   <input id="q" type="search" placeholder="دوّر باسم الغرض أو المكان" aria-label="بحث">
   <p class="muted" id="count"></p>
@@ -95,7 +112,7 @@ dialog::backdrop{background:rgba(20,10,50,.65)}
 </form></dialog>
 
 <dialog id="settings">
-  <h2>حسابي</h2>
+  <h2 tabindex="-1" autofocus>حسابي</h2>
   <p id="who" dir="ltr"></p>
   <p id="mfaState"></p>
   <button class="wide" id="mfaOn">تفعيل التحقق بخطوتين</button>
@@ -114,12 +131,14 @@ dialog::backdrop{background:rgba(20,10,50,.65)}
   <button class="wide" id="logout">تسجيل خروج</button>
   <button class="wide" id="logoutAll">خروج من كل الأجهزة</button>
   <p><a href="privacy.html">سياسة الخصوصية</a></p>
+  <div class="zone">
   <button class="wide danger" id="delAcc">حذف الحساب</button>
   <form id="delAccForm" hidden>
     <p>بينحذف حسابك وكل أغراضك وتذكيراتك وصورك نهائيًا، وما نقدر نرجعها.</p>
     <label>للتأكيد اكتب: حذف<input id="delWord" autocomplete="off" required></label>
     <button class="wide danger">احذف حسابي نهائيًا</button>
   </form>
+  </div>
   <button class="wide" data-close>إغلاق</button>
 </dialog>
 <div id="toast" role="status" hidden></div>
@@ -226,6 +245,10 @@ const dropPhoto = p => p ? sb.storage.from('photos').remove([p]) : null;
 
 const fmt = d => new Intl.DateTimeFormat('ar-SA-u-ca-gregory', { dateStyle: 'medium' }).format(new Date(d));
 const daysLeft = d => Math.round((new Date(d + 'T00:00') - new Date().setHours(0, 0, 0, 0)) / 86400000);
+const ago = d => {
+  const n = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 86400000);
+  return n <= 0 ? 'اليوم' : n === 1 ? 'أمس' : fmt(d);
+};
 function card(row, title, lines, tone) {
   const c = el('button', 'card'); c.type = 'button';
   let pic;
@@ -243,7 +266,7 @@ function render() {
   const norm = s => s.toLowerCase().replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه');
   const q = norm($('q').value.trim());
   const list = tab === 'items'
-    ? items.filter(i => norm(i.name + ' ' + i.place).includes(q)).map((i, n) => card(i, i.name, [el('span', 'tag', i.place), el('span', 'muted', 'آخر تحديث: ' + fmt(i.placed_at))], 't' + n % 3))
+    ? items.filter(i => norm(i.name + ' ' + i.place).includes(q)).map((i, n) => card(i, i.name, [el('span', 'tag', i.place), el('span', 'muted', 'آخر تحديث: ' + ago(i.placed_at))], 't' + n % 3))
     : rems.map((r, n) => {
       let text = 'كل يوم الساعة ' + (r.daily_time || '').slice(0, 5), due = false;
       if (r.kind === 'expiry') {
@@ -252,8 +275,13 @@ function render() {
       }
       return card(r, r.title, [el('span', due ? 'tag due' : 'muted', text)], 't' + n % 3);
     });
+  $('list').className = tab === 'items' ? 'grid' : '';
   $('list').replaceChildren(...list);
-  if (!list.length) $('list').append(el('p', 'empty', tab === 'items' ? (q ? 'ما لقينا شي.' : 'ما عندك أغراض. اضغط «أضف» وصوّر أول غرض.') : 'ما عندك تذكيرات.'));
+  if (!list.length) {
+    const box = el('div', 'empty'), pic = el('img'); pic.src = 'icon.png'; pic.alt = '';
+    box.append(pic, tab === 'items' ? (q ? 'ما لقينا شي.' : 'ما عندك أغراض. اضغط «أضف» وصوّر أول غرض.') : 'ما عندك تذكيرات. اضغط «أضف» وسجّل أول تذكير.');
+    $('list').append(box);
+  }
 }
 
 /* إضافة وتعديل */
