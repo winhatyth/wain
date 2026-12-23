@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-X5Zrg6WjO2nHXoLN2mOjOgjRuuBvAayJnxIRFmL5IT8=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https://iyyyoijztmkwbxwfihtz.supabase.co data: blob:; connect-src https://iyyyoijztmkwbxwfihtz.supabase.co; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Mhs2vZltd3ETqCc4owcaQmqFSruJeYl+yIVXFVhox1o=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https://iyyyoijztmkwbxwfihtz.supabase.co data: blob:; connect-src https://iyyyoijztmkwbxwfihtz.supabase.co; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -69,7 +69,7 @@ dialog::backdrop{background:rgba(20,10,50,.65)}
 #chips button{padding:8px 14px;border-radius:999px;font-weight:500;max-width:100%;overflow-wrap:anywhere}
 #push{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:12px 14px;margin-bottom:12px}
 #push p{margin:0}
-#toast{position:fixed;top:calc(10px + env(safe-area-inset-top));left:16px;right:16px;max-width:448px;margin:auto;background:#211a3d;color:#fff;border:2px solid #ffc53d;border-radius:14px;padding:10px 14px;inset-block-end:auto}
+#toast{position:fixed;z-index:3;top:calc(10px + env(safe-area-inset-top));left:16px;right:16px;max-width:448px;margin:auto;background:#211a3d;color:#fff;border:2px solid #ffc53d;border-radius:14px;padding:10px 14px;inset-block-end:auto}
 </style>
 </head>
 <body>
@@ -100,8 +100,6 @@ dialog::backdrop{background:rgba(20,10,50,.65)}
   <div id="push" hidden>
     <p id="pushText"></p>
     <button class="primary wide" id="pushOn">🔔 فعّل الإشعارات</button>
-    <button class="wide" id="pushTest">جرّب إشعار</button>
-    <button class="wide" id="pushOff">إيقاف الإشعارات</button>
   </div>
   <p class="muted" id="count"></p>
   <div id="list"></div>
@@ -142,6 +140,11 @@ dialog::backdrop{background:rgba(20,10,50,.65)}
     <img id="qr" alt="رمز التفعيل">
     <form id="enrollForm"><input id="code2" inputmode="numeric" pattern="[0-9]{6}" required aria-label="الرمز" placeholder="الرمز المكون من 6 أرقام"><button class="primary wide">تأكيد التفعيل</button></form>
   </div>
+  <h3>الإشعارات</h3>
+  <p id="pushState"></p>
+  <button class="wide" id="pushOn2">🔔 فعّل الإشعارات</button>
+  <button class="wide" id="pushTest">جرّب إشعار</button>
+  <button class="wide" id="pushOff">إيقاف الإشعارات</button>
   <h3>تغيير كلمة المرور</h3>
   <form id="changePass"><input id="pass3" type="password" autocomplete="new-password" required aria-label="كلمة المرور الجديدة" dir="ltr"><button class="wide">تغيير</button></form>
   <h3>تغيير البريد</h3>
@@ -170,7 +173,7 @@ const here = location.origin + location.pathname;
 let user = null, items = [], rems = [], editing = null, recovering = false, factorId = null, tab = 'items';
 
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
-function say(t) { $('toast').textContent = t; $('toast').hidden = !t; clearTimeout(say.t); if (t) say.t = setTimeout(() => say(''), 6000); }
+function say(t) { (document.querySelector('dialog[open]') || document.body).append($('toast')); $('toast').textContent = t; $('toast').hidden = !t; clearTimeout(say.t); if (t) say.t = setTimeout(() => say(''), 6000); }
 function explain(err) {
   const m = (err && err.message) || '';
   if (/ITEM_LIMIT/.test(m)) return 'وصلت حد الخطة المجانية (30 غرض).';
@@ -282,7 +285,7 @@ function render() {
   $('tabRems').setAttribute('aria-pressed', tab === 'rems');
   $('tabFam').setAttribute('aria-pressed', tab === 'family');
   $('add').hidden = $('count').hidden = tab === 'family';
-  $('push').hidden = tab !== 'rems';
+  $('push').hidden = true;
   if (tab === 'family') {
     $('q').hidden = true; $('list').className = '';
     const box = el('div', 'empty'); box.append(el('h2', '', 'قريبًا'), el('p', '', 'بتقدر تشارك أغراض البيت مع أهلك، وتبقى أغراضك الخاصة لك وحدك.'));
@@ -436,19 +439,20 @@ async function dropPush(all) {
   push = 'off';
 }
 function drawPush() {
-  $('push').hidden = tab !== 'rems';
-  $('pushOn').hidden = push !== 'off';
+  $('push').hidden = tab !== 'rems' || push === 'on';
+  $('pushOn').hidden = $('pushOn2').hidden = push !== 'off';
   $('pushTest').hidden = $('pushOff').hidden = push !== 'on';
-  $('pushText').textContent = {
+  $('pushText').textContent = $('pushState').textContent = {
     on: 'الإشعارات مفعّلة على هذا الجهاز ✅',
     off: 'فعّل الإشعارات عشان يجيك التذكير حتى لو التطبيق مسكّر.',
     denied: explain(new Error('PUSH_DENIED')),
     none: 'الإشعارات تشتغل من أيقونة التطبيق على الشاشة الرئيسية. إذا أنت فاتحه منها، احذف الأيقونة وضيفها من جديد.',
   }[push];
 }
-$('pushOn').onclick = () => {
+$('pushOn').onclick = $('pushOn2').onclick = e => {
+  const button = e.currentTarget;
   const asked = Notification.requestPermission();
-  run($('pushOn'), async () => {
+  run(button, async () => {
     const ok = await asked;
     if (ok !== 'granted') { if (ok === 'denied') { push = 'denied'; drawPush(); throw new Error('PUSH_DENIED'); } return; }
     await navigator.serviceWorker.register('sw.js');
@@ -458,7 +462,7 @@ $('pushOn').onclick = () => {
     const before = await reg.pushManager.getSubscription(); if (before) await before.unsubscribe();
     const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: raw });
     try { await saveSub(sub); } catch (e) { await sub.unsubscribe(); throw e; }
-    push = 'on'; drawPush(); say('تفعّلت الإشعارات. اضغط «جرّب إشعار».');
+    push = 'on'; drawPush(); say('تفعّلت الإشعارات ✅ تتحكم فيها من ⚙️.');
   });
 };
 $('pushTest').onclick = () => run($('pushTest'), async () => {
