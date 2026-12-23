@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-pKplutWCecFFNKWwUabVviYshQXKM+BZyk5buZIvlzo=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https://iyyyoijztmkwbxwfihtz.supabase.co data: blob:; connect-src https://iyyyoijztmkwbxwfihtz.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-FLZaSvIRoTLwD267CwaJGju5y/48BVwDX31yoU5+n1k=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https://iyyyoijztmkwbxwfihtz.supabase.co data: blob:; connect-src https://iyyyoijztmkwbxwfihtz.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -27,7 +27,8 @@ button:disabled{opacity:.5}
 :focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 .primary,[aria-pressed=true]{background:var(--violet);border-color:var(--violet);color:#fff}
 .wide{width:100%;margin-top:8px}
-.tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.tabs button{padding:10px 4px}
+.tabs{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:12px}
 #list{display:flex;flex-direction:column;gap:12px}
 .card{display:flex;gap:12px;align-items:center;text-align:right;width:100%;font-weight:400;border-radius:20px;padding:10px}
 .pic{width:84px;height:84px;flex:none;border-radius:14px;object-fit:cover;display:grid;place-items:center;font-size:2rem;font-weight:800;color:#211a3d}
@@ -89,7 +90,7 @@ dialog::backdrop{background:rgba(20,10,50,.65)}
 </section>
 <section id="app" hidden>
   <div class="hero"><div class="brand"><img src="icon.png" alt=""><h1>وين حطيته؟</h1></div><button id="account" aria-label="إعدادات الحساب">⚙️</button></div>
-  <div class="tabs"><button id="tabItems">📦 أغراضي</button><button id="tabRems">🔔 ذكرني</button></div>
+  <div class="tabs"><button id="tabItems">📦 أغراضي</button><button id="tabRems">🔔 ذكرني</button><button id="tabFam">🏠 العائلة</button></div>
   <input id="q" type="search" placeholder="دوّر باسم الغرض أو المكان أو الشخص" aria-label="بحث">
   <p class="muted" id="count"></p>
   <div id="list"></div>
@@ -267,6 +268,13 @@ function card(row, title, lines, tone) {
 function render() {
   $('tabItems').setAttribute('aria-pressed', tab === 'items');
   $('tabRems').setAttribute('aria-pressed', tab === 'rems');
+  $('tabFam').setAttribute('aria-pressed', tab === 'family');
+  $('add').hidden = $('count').hidden = tab === 'family';
+  if (tab === 'family') {
+    $('q').hidden = true; $('list').className = '';
+    const box = el('div', 'empty'); box.append(el('h2', '', 'قريبًا'), el('p', '', 'بتقدر تشارك أغراض البيت مع أهلك، وتبقى أغراضك الخاصة لك وحدك.'));
+    return $('list').replaceChildren(box);
+  }
   $('q').hidden = tab !== 'items';
   const out_ = items.filter(i => i.lent_to).length;
   $('count').textContent = tab === 'items' ? items.length + ' من 30 غرض' + (out_ ? '، منها ' + out_ + ' مسلّف' : '') : 'اضغط على أي تذكير لإضافته للتقويم أو تعديله';
@@ -437,6 +445,7 @@ $('logoutAll').onclick = out('global');
 
 $('add').onclick = () => openEdit(null);
 $('tabItems').onclick = () => { tab = 'items'; render(); };
+$('tabFam').onclick = () => { tab = 'family'; render(); };
 $('tabRems').onclick = () => { tab = 'rems'; render(); };
 $('q').oninput = render;
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
