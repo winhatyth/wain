@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-7YwCKB5SFRvOFpvB3y/Q/g9wVNtCfZaj4P+GE7wAySA=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https://iyyyoijztmkwbxwfihtz.supabase.co data: blob:; connect-src https://iyyyoijztmkwbxwfihtz.supabase.co; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-0KG44Z4hE4IbKDeg1WQRIj8X6+bdOsP2DzgZZ8UP4Ng=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https://iyyyoijztmkwbxwfihtz.supabase.co data: blob:; connect-src https://iyyyoijztmkwbxwfihtz.supabase.co; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -24,6 +24,9 @@ main{max-width:480px;margin:auto;padding:calc(16px + env(safe-area-inset-top)) 1
 h1{margin:0;font-size:1.8rem}h2{margin:0 0 8px}h3{margin:18px 0 4px}
 input,button,select{font:inherit;color:inherit}
 input,select{width:100%;min-width:0;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--card);margin-bottom:8px}
+input::placeholder{color:var(--mute);opacity:1}
+#privacy2{display:inline-block;padding:12px 0}
+#wa{display:block;text-align:center;text-decoration:none;font-weight:700;border-radius:14px;padding:10px 14px;background:#0b7a5c;color:#fff}
 button{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:14px;padding:10px 14px;font-weight:700}
 button:disabled{opacity:.5}
 :focus-visible{outline:3px solid var(--sun);outline-offset:2px}
@@ -133,9 +136,10 @@ dialog::backdrop{background:rgba(20,10,50,.65)}
     <div id="dateBox"><label>تاريخ الانتهاء<input id="date" type="date"></label><label>ذكرني قبلها بكم يوم؟<input id="before" type="number" min="0" max="365" value="30"></label></div>
   </div>
   <button class="primary wide" id="save">حفظ</button>
+  <a class="wide" id="wa" target="_blank" rel="noopener noreferrer">📤 أرسل المكان بالواتساب</a>
   <button type="button" class="wide" id="ics">📅 أضف تنبيه لتقويم الجوال</button>
   <button type="button" class="wide" id="del">حذف</button>
-  <button type="button" class="wide" data-close>إلغاء</button>
+  <button type="button" class="wide" id="cancel">إلغاء</button>
 </form></dialog>
 
 <dialog id="settings">
@@ -164,7 +168,7 @@ dialog::backdrop{background:rgba(20,10,50,.65)}
   </div>
   <button class="wide" id="logout">تسجيل خروج</button>
   <button class="wide" id="logoutAll">خروج من كل الأجهزة</button>
-  <p><a href="privacy.html">سياسة الخصوصية</a></p>
+  <p><a id="privacy2" href="privacy.html">سياسة الخصوصية</a></p>
   <div class="zone">
   <button class="wide danger" id="delAcc">حذف الحساب</button>
   <form id="delAccForm" hidden>
@@ -184,6 +188,8 @@ const sb = supabase.createClient(URL_, 'sb_publishable_I0DkLXoChc7BhmIPxA85_w_WT
 const $ = id => document.getElementById(id);
 const here = location.origin + location.pathname;
 let user = null, items = [], rems = [], editing = null, recovering = false, factorId = null, tab = 'items';
+try { const t = sessionStorage.getItem('tab'); if (['items', 'rems', 'family'].includes(t)) tab = t; } catch { /* */ }
+function go(t) { tab = t; try { sessionStorage.setItem('tab', t); } catch { /* */ } render(); }
 
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
 function say(t) { (document.querySelector('dialog[open]') || document.body).append($('toast')); $('toast').textContent = t; $('toast').hidden = !t; clearTimeout(say.t); if (t) say.t = setTimeout(() => say(''), 6000); }
@@ -251,7 +257,7 @@ $('mfaForm').onsubmit = e => { e.preventDefault(); run(e.submitter, async () => 
 async function route() {
   const { session } = must(await sb.auth.getSession());
   user = session ? session.user : null;
-  if (!user) { wants = null; try { localStorage.removeItem('photoUrls'); } catch { /* */ } items = []; rems = []; $('list').replaceChildren(); document.querySelectorAll('dialog[open]').forEach(d => d.close()); return show('auth'); }
+  if (!user) { wants = null; tab = 'items'; $('q').value = ''; try { sessionStorage.removeItem('tab'); localStorage.removeItem('photoUrls'); } catch { /* */ } items = []; rems = []; $('list').replaceChildren(); document.querySelectorAll('dialog[open]').forEach(d => d.close()); return show('auth'); }
   const aal = must(await sb.auth.mfa.getAuthenticatorAssuranceLevel());
   if (aal.nextLevel === 'aal2' && aal.currentLevel !== 'aal2') {
     const f = must(await sb.auth.mfa.listFactors());
@@ -297,7 +303,9 @@ async function upload(file) {
 }
 const dropPhoto = p => p ? sb.storage.from('photos').remove([p]) : null;
 
-const fmt = d => new Intl.DateTimeFormat('ar-SA-u-ca-gregory', { dateStyle: 'medium' }).format(new Date(d));
+const fmt = d => { const x = new Date(d), o = { day: 'numeric', month: 'long' }; if (x.getFullYear() !== new Date().getFullYear()) o.year = 'numeric'; return new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn', o).format(x); };
+const many = (n, one, two, few, lots) => n === 1 ? one : n === 2 ? two : n >= 3 && n <= 10 ? n + ' ' + few : n + ' ' + lots;
+const clock = t => { const [H, M] = t.split(':'), n = Number(H); return (n % 12 || 12) + ':' + M + ' ' + (n < 12 ? 'صباحًا' : n === 12 ? 'ظهرًا' : 'مساءً'); };
 const daysLeft = d => Math.round((new Date(d + 'T00:00') - new Date().setHours(0, 0, 0, 0)) / 86400000);
 const ago = d => {
   const n = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 86400000);
@@ -333,13 +341,15 @@ function render() {
   const list = tab === 'items'
     ? items.filter(i => norm(i.name + ' ' + i.place + ' ' + (i.lent_to || '')).includes(q)).map((i, n) => card(i, i.name, [el('span', 'tag', i.place), ...(i.lent_to ? [el('span', 'tag lent', 'عند ' + i.lent_to), el('span', 'muted', 'سلفته: ' + ago(i.lent_at))] : []), el('span', 'muted', 'آخر تحديث: ' + ago(i.placed_at))], 't' + n % 3))
     : rems.map((r, n) => {
-      let text = 'كل يوم الساعة ' + (r.daily_time || '').slice(0, 5), due = false;
+      let text = r.daily_time ? 'كل يوم الساعة ' + clock(r.daily_time) : 'كل يوم', due = false, day = '';
       if (r.kind === 'expiry') {
         const left = daysLeft(r.expires_on); due = left <= (r.days_before ?? 0);
-        text = left < 0 ? 'انتهى في ' + fmt(r.expires_on) : 'ينتهي ' + fmt(r.expires_on) + '، باقي ' + left + ' يوم';
+        text = left < 0 ? 'منتهي' : left === 0 ? 'ينتهي اليوم' : 'باقي ' + many(left, 'يوم واحد', 'يومين', 'أيام', 'يوم');
+        if (left) day = (left < 0 ? 'انتهى في ' : 'ينتهي ') + fmt(r.expires_on + 'T00:00');
       }
-      return card(r, r.title, [el('span', due ? 'tag due' : 'muted', text)], 't' + n % 3);
+      return card(r, r.title, [el('span', due ? 'tag due' : 'muted', text), ...(day ? [el('span', 'muted', day)] : [])], 't' + n % 3);
     });
+  if (tab === 'items' && q) $('count').textContent = list.length ? 'لقينا ' + many(list.length, 'غرض واحد', 'غرضين', 'أغراض', 'غرض') : '';
   $('list').className = tab === 'items' ? 'grid' : '';
   $('list').replaceChildren(...list);
   if (!list.length) {
@@ -397,6 +407,24 @@ function kindChanged() {
   $('timeBox').hidden = !daily; $('dateBox').hidden = daily;
   $('time').required = tab === 'rems' && daily; $('date').required = tab === 'rems' && !daily;
 }
+let preview = '', opened = '';
+const formState = () => JSON.stringify(['name', 'place', 'lent', 'kind', 'time', 'date', 'before'].map(i => $(i).value).concat($('photo').files.length));
+function dropPreview() { if (preview) URL.revokeObjectURL(preview); preview = ''; }
+function calm() { $('cancel').textContent = 'إلغاء'; delete $('cancel').dataset.armed; }
+$('photo').onchange = () => {
+  dropPreview(); const f = $('photo').files[0], was = editing && editing.url;
+  if (f) preview = URL.createObjectURL(f);
+  $('current').hidden = !(f || was); if (f || was) $('current').src = preview || was;
+};
+function tryClose() {
+  if ($('save').disabled) return;
+  if (formState() === opened || $('cancel').dataset.armed) return $('edit').close();
+  $('cancel').dataset.armed = '1'; $('cancel').textContent = 'اطلع بدون حفظ'; say('ما حفظت التغييرات. اضغط «حفظ»، أو «اطلع بدون حفظ».');
+}
+$('cancel').onclick = tryClose;
+$('edit').oncancel = e => { if (e.target === $('edit')) { e.preventDefault(); tryClose(); } };
+$('editForm').addEventListener('input', calm);
+$('edit').onclose = () => { dropPreview(); if ($('edit').contains($('toast'))) say(''); };
 function openEdit(row) {
   editing = row || null; $('editForm').reset();
   const isItem = tab === 'items';
@@ -409,13 +437,17 @@ function openEdit(row) {
   if (isItem) drawChips();
   $('returned').hidden = !(row && isItem && row.lent_to);
   kindChanged();
+  dropPreview(); calm();
+  $('wa').hidden = !(row && isItem);
+  if (row && isItem) $('wa').href = 'https://wa.me/?text=' + encodeURIComponent('📍 «' + row.name + '»\n' + (row.lent_to ? 'عند: ' + row.lent_to : 'مكانه: ' + row.place) + '\n\nمن تطبيق «وين حطيته؟»\n' + here);
   $('current').hidden = !(row && row.url); if (row && row.url) $('current').src = row.url;
   $('del').hidden = !row; $('del').textContent = 'حذف'; delete $('del').dataset.armed;
   $('ics').hidden = !(row && !isItem) || push === 'on';
-  $('edit').showModal();
+  opened = formState(); $('edit').showModal();
 }
 $('kind').onchange = kindChanged;
-$('editForm').onsubmit = e => { e.preventDefault(); run($('save'), async () => {
+$('editForm').onsubmit = e => { e.preventDefault(); run($('save'), async () => { try {
+  $('save').textContent = 'جاري الحفظ…';
   const isItem = tab === 'items', file = $('photo').files[0];
   const name = $('name').value.trim(), place = $('place').value.trim();
   if (!name || (isItem && !place)) return;
@@ -438,7 +470,7 @@ $('editForm').onsubmit = e => { e.preventDefault(); run($('save'), async () => {
   if (added) await dropPhoto(old);
   $('edit').close(); await load();
   if (!isItem && push === 'off') say('انحفظ. فعّل الإشعارات فوق عشان ننبهك.');
-}); };
+} finally { $('save').textContent = 'حفظ'; } }); };
 $('del').onclick = () => {
   if (!$('del').dataset.armed) { $('del').dataset.armed = '1'; $('del').textContent = 'اضغط مرة ثانية للتأكيد'; return; }
   run($('del'), async () => {
@@ -577,9 +609,9 @@ $('logout').onclick = out('local');
 $('logoutAll').onclick = out('global');
 
 $('add').onclick = () => openEdit(null);
-$('tabItems').onclick = () => { tab = 'items'; render(); };
-$('tabFam').onclick = () => { tab = 'family'; render(); };
-$('tabRems').onclick = () => { tab = 'rems'; render(); };
+$('tabItems').onclick = () => go('items');
+$('tabFam').onclick = () => go('family');
+$('tabRems').onclick = () => go('rems');
 $('q').oninput = render;
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
 sb.auth.onAuthStateChange(ev => {
